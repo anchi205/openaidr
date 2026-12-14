@@ -105,6 +105,31 @@ def test_namespaced_secret_assignments_and_serialized_tool_inputs(field):
 
 
 @pytest.mark.parametrize(
+    "tool_input, expected",
+    [
+        ({"password": "abc12"}, {"password": "[REDACTED]"}),
+        ({"password": 'p"word-long'}, {"password": "[REDACTED]"}),
+        ({"credential": "short"}, {"credential": "[REDACTED]"}),
+        ({"headers": {"Authorization": "Basic dXNlcjpwdw=="}},
+         {"headers": {"Authorization": "[REDACTED]"}}),
+        ({"env": {"API_TOKEN": "zz-9"}}, {"env": {"API_TOKEN": "[REDACTED]"}}),
+        ({"path": "/tmp/x", "count": 3}, {"path": "/tmp/x", "count": 3}),
+    ],
+)
+def test_tool_input_redaction_catches_secret_named_keys(tool_input, expected):
+    event = {"tool": {"input": tool_input}}
+    redact_event(event, {"redact": True, "tool_input": True})
+    assert event["tool"]["input"] == expected
+    assert event["tool"]["input"] == shared_redact.redact_value(tool_input)
+
+
+def test_tool_input_redaction_can_be_disabled():
+    event = {"tool": {"input": {"password": "abc12"}}}
+    redact_event(event, {"redact": False, "tool_input": True})
+    assert event["tool"]["input"] == {"password": "abc12"}
+
+
+@pytest.mark.parametrize(
     "source",
     [
         "Meeting on 2026-09-30 at 15:24:30 with alice@example.com",

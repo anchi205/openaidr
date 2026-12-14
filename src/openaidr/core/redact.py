@@ -88,10 +88,17 @@ def redact_event(event, capture):
             event["truncated"] = True
         else:
             try:
-                tool["input"] = json.loads(redacted)
+                parsed = json.loads(redacted)
             except ValueError:
                 tool["input"] = {"_redacted": True}
                 event["redacted"] = True
+            else:
+                if capture.get("redact"):
+                    reduced = redact_value(parsed)
+                    if reduced != parsed:
+                        event["redacted"] = True
+                    parsed = reduced
+                tool["input"] = parsed
     if "raw" in event:
         text = json.dumps(event["raw"])
         if capture.get("redact"):
